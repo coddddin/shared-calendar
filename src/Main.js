@@ -21,7 +21,7 @@ const Main = ({ user }) => {
   const [color, setColor] = useState("#1a73e8");
   const [daySchedules, setDaySchedules] = useState([]);
   const [allSchedules, setAllSchedules] = useState({}); 
-  const [sidebarWidth, setSidebarWidth] = useState(350);
+  const [sidebarWidth, setSidebarWidth] = useState(350); 
   const [isResizing, setIsResizing] = useState(false);
   const [myHighlights, setMyHighlights] = useState([]); 
   const [groupHighlights, setGroupHighlights] = useState({}); 
@@ -52,7 +52,7 @@ const Main = ({ user }) => {
 
   // 리사이징 (PC 전용)
   useEffect(() => {
-    const onResize = (e) => { if (isResizing) setSidebarWidth(Math.max(280, Math.min(e.clientX, 600))); };
+    const onResize = (e) => { if (isResizing) setSidebarWidth(Math.max(250, Math.min(e.clientX, 500))); };
     const stopResizing = () => setIsResizing(false);
     if (isResizing) {
       window.addEventListener('mousemove', onResize);
@@ -64,7 +64,7 @@ const Main = ({ user }) => {
     };
   }, [isResizing]);
 
-  // 내 정보 및 그룹 구독
+  // 데이터 구독 (Firebase)
   useEffect(() => {
     if (!user) return;
     const unsub = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
@@ -86,7 +86,6 @@ const Main = ({ user }) => {
     return () => unsub();
   }, [groupKey]);
 
-  // 일정 구독
   useEffect(() => {
     const unsub = onSnapshot(doc(db, "users", targetUid), (docSnap) => {
       if (docSnap.exists()) {
@@ -174,69 +173,60 @@ const Main = ({ user }) => {
     <div style={{...containerStyle, backgroundColor: isDarkMode ? '#121212' : '#f8f9fa', color: isDarkMode ? '#e0e0e0' : '#202124'}}>
       <style>{`
         * { box-sizing: border-box; }
-        body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; overflow-x: hidden; width: 100vw; }
         
-        /* 반응형 메인 레이아웃 */
-        .main-wrapper { display: flex; flex: 1; height: calc(100vh - 70px); overflow: hidden; }
+        .main-wrapper { display: flex; flex: 1; height: calc(100vh - 80px); overflow: hidden; width: 100%; }
 
         @media (max-width: 1024px) {
-          .main-wrapper { flex-direction: column; overflow-y: auto; height: auto; }
+          .main-wrapper { flex-direction: column; height: auto !important; overflow-y: auto !important; }
+          .sidebar-area, .calendar-area, .schedule-panel { width: 100% !important; height: auto !important; border: none !important; }
           .resizer-bar { display: none; }
-          .sidebar-area { width: 100% !important; height: auto !important; border-right: none !important; border-bottom: 1px solid #eee; }
-          .calendar-area { width: 100% !important; padding: 20px !important; }
-          .schedule-panel { width: 100% !important; border-left: none !important; border-top: 1px solid #eee; height: auto !important; }
         }
 
-        /* 캘린더 스타일 모바일 대응 */
+        /* 캘린더 반응형 확대 */
         .react-calendar { 
-          width: 100% !important; border: none !important; border-radius: 20px; padding: 15px; 
+          width: 100% !important; max-width: 100%; border: none !important; border-radius: 30px; padding: 20px; 
           background-color: ${isDarkMode ? '#1e1e1e' : '#fff'} !important;
           color: ${isDarkMode ? '#fff' : '#202124'} !important;
-          box-shadow: 0 10px 40px rgba(0,0,0,0.06); 
+          box-shadow: 0 10px 50px rgba(0,0,0,0.08); 
+          font-size: clamp(1rem, 4vw, 1.5rem) !important; 
         }
-        .react-calendar__tile { min-height: 80px !important; font-size: 0.9rem; }
-        @media (min-width: 1025px) { .react-calendar__tile { min-height: 120px !important; } }
+        .react-calendar__tile { min-height: 100px !important; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 10px 5px !important; }
+        .react-calendar__navigation button { font-size: 1.5rem !important; }
 
         .calendar-item-tag {
-          width: 95%; font-size: 0.7rem; padding: 2px 4px; border-radius: 4px; color: white; margin-top: 2px;
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+          width: 90%; font-size: 0.8rem; padding: 3px 5px; border-radius: 5px; color: white; margin-top: 3px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-weight: bold;
         }
-        .resizer-bar { width: 6px; cursor: col-resize; background: ${isDarkMode ? '#2c2c2c' : '#eee'}; }
-        .resizer-bar:hover { background: #1a73e8; }
-        
-        .status-card { padding: 20px; border-radius: 20px; background: ${isDarkMode ? '#1e1e1e' : '#fff'}; border: 1px solid ${isDarkMode ? '#333' : '#eee'}; }
-        .task-item { display: flex; align-items: center; padding: 15px; border-radius: 15px; margin-bottom: 10px; background: ${isDarkMode ? '#252525' : '#fff'}; border: 1px solid ${isDarkMode ? '#383838' : '#f0f0f0'}; }
-        
-        /* 스크롤바 커스텀 */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+
+        .status-card { padding: 25px; border-radius: 25px; background: ${isDarkMode ? '#1e1e1e' : '#fff'}; border: 1px solid ${isDarkMode ? '#333' : '#eee'}; width: 100%; }
+        .task-item { display: flex; align-items: center; padding: 20px; border-radius: 20px; margin-bottom: 15px; background: ${isDarkMode ? '#252525' : '#fff'}; border: 1px solid ${isDarkMode ? '#383838' : '#f0f0f0'}; width: 100%; }
       `}</style>
 
-      {/* 네비게이션 상단바 */}
+      {/* 네비게이션 */}
       <nav style={{...navStyle, backgroundColor: isDarkMode ? '#1a1a1a' : '#fff', borderBottom: `1px solid ${isDarkMode ? '#333' : '#eee'}`}}>
-        <div style={{fontWeight: '900', color: '#1a73e8', fontSize: '1.5rem'}}>Smart Scheduler</div>
-        <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+        <div style={{fontWeight: '900', color: '#1a73e8', fontSize: 'clamp(1.2rem, 5vw, 1.8rem)'}}>Smart Scheduler</div>
+        <div style={{display: 'flex', gap: '10px'}}>
           <button onClick={() => setIsDarkMode(!isDarkMode)} style={themeBtn}>{isDarkMode ? '☀️' : '🌙'}</button>
           <button onClick={() => auth.signOut()} style={logoutBtn}>로그아웃</button>
         </div>
       </nav>
 
       <div className="main-wrapper">
-        {/* 왼쪽 사이드바 */}
         <aside className="sidebar-area" style={{...sidebarStyle, width: `${sidebarWidth}px`, backgroundColor: isDarkMode ? '#1a1a1a' : '#fcfcfc', borderRight: `1px solid ${isDarkMode ? '#333' : '#eee'}`}}>
           <div className="status-card">
             {!groupKey ? (
-              <div>
-                <p style={{fontWeight: 'bold', marginBottom: '10px'}}>그룹 참여</p>
-                <div style={{display: 'flex', gap: '5px', marginBottom: '10px'}}>
-                  <input style={{...miniInput, flex: 1, backgroundColor: isDarkMode ? '#121212' : '#fff', color: isDarkMode ? '#fff' : '#000'}} value={inputKey} onChange={(e) => setInputKey(e.target.value)} placeholder="키 입력" />
+              <div style={{width: '100%'}}>
+                <p style={{fontWeight: 'bold', fontSize: '1.2rem', marginBottom: '15px'}}>그룹 참여</p>
+                <div style={{display: 'flex', gap: '8px', marginBottom: '15px', width: '100%'}}>
+                  <input style={{...miniInput, flex: 1, minWidth: 0, backgroundColor: isDarkMode ? '#121212' : '#fff', color: isDarkMode ? '#fff' : '#000'}} value={inputKey} onChange={(e) => setInputKey(e.target.value)} placeholder="키 입력" />
                   <button onClick={joinGroup} style={joinBtn}>참여</button>
                 </div>
                 <button onClick={generateGroupKey} style={primaryBtn}>새 그룹 생성</button>
               </div>
             ) : (
               <div>
-                <div style={{fontWeight: 'bold', color: '#1a73e8', marginBottom: '10px'}}>👥 그룹: {groupKey}</div>
+                <div style={{fontWeight: 'bold', color: '#1a73e8', marginBottom: '20px', fontSize: '1.2rem'}}>👥 {groupKey}</div>
                 {groupMembers.map(m => (
                   <div key={m.uid} style={{...memberBtn, backgroundColor: targetUid === m.uid ? '#1a73e8' : (isDarkMode ? '#252525' : '#f0f0f0'), color: targetUid === m.uid ? '#fff' : (isDarkMode ? '#ccc' : '#333')}} onClick={() => { setTargetUid(m.uid); setTargetName(m.uid === user.uid ? "나" : m.email); }}>
                     {m.email} {m.uid === user.uid && " (나)"}
@@ -246,27 +236,11 @@ const Main = ({ user }) => {
               </div>
             )}
           </div>
-
-          <div style={{marginTop: '30px'}}>
-            <p style={{fontWeight: '900', fontSize: '1.1rem', marginBottom: '15px'}}>📅 다가오는 일정</p>
-            {getUpcomingSchedules().length === 0 ? <p style={{opacity: 0.5, fontSize: '0.9rem'}}>일정이 없습니다.</p> : 
-              getUpcomingSchedules().map(day => (
-                <div key={day.date} style={{marginBottom: '15px'}}>
-                  <div style={{fontSize: '0.8rem', fontWeight: 'bold', color: '#1a73e8', marginBottom: '5px'}}>{day.label} ({day.date})</div>
-                  {day.items.map(it => (
-                    <div key={it.id} style={{background: isDarkMode ? '#252525' : '#fff', padding: '10px', borderRadius: '10px', marginBottom: '5px', borderLeft: `4px solid ${it.color}`, fontSize: '0.9rem'}}>
-                      <strong>{it.text}</strong>
-                    </div>
-                  ))}
-                </div>
-            ))}
-          </div>
         </aside>
 
         <div className="resizer-bar" onMouseDown={() => setIsResizing(true)} />
 
-        {/* 중앙 캘린더 */}
-        <main className="calendar-area" style={{flex: 1, padding: '30px', overflowY: 'auto'}}>
+        <main className="calendar-area" style={{flex: 1, padding: 'clamp(10px, 3vw, 30px)', overflowY: 'auto'}}>
           <Calendar 
             onChange={setSelectedDate} 
             value={selectedDate} 
@@ -278,7 +252,7 @@ const Main = ({ user }) => {
               const isGroupStar = Object.values(groupHighlights).some(h => h.includes(dateKey));
               return (
                 <div style={{width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-                  <div style={{fontSize: '1rem', height: '18px'}}>{isMyStar ? "⭐" : (isGroupStar ? "✨" : null)}</div>
+                  <div style={{fontSize: '1.2rem', height: '20px'}}>{isMyStar ? "⭐" : (isGroupStar ? "✨" : null)}</div>
                   {items.slice(0, 2).map(it => (
                     <div key={it.id} className="calendar-item-tag" style={{backgroundColor: it.color}}>{it.text}</div>
                   ))}
@@ -288,37 +262,51 @@ const Main = ({ user }) => {
           />
         </main>
 
-        {/* 오른쪽 패널 */}
-        <section className="schedule-panel" style={{...schedulePanel, width: '400px', backgroundColor: isDarkMode ? '#1a1a1a' : '#fff', borderLeft: `1px solid ${isDarkMode ? '#333' : '#eee'}`}}>
-          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px'}}>
-            <h2 style={{margin: '0', fontSize: '1.5rem', fontWeight: '900'}}>{formatDate(selectedDate)}</h2>
+        <section className="schedule-panel" style={{...schedulePanel, width: '450px', backgroundColor: isDarkMode ? '#1a1a1a' : '#fff', borderLeft: `1px solid ${isDarkMode ? '#333' : '#eee'}`}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px'}}>
+            <h2 style={{margin: '0', fontSize: 'clamp(1.5rem, 6vw, 2rem)', fontWeight: '900'}}>{formatDate(selectedDate)}</h2>
             <button onClick={toggleHighlight} style={{...starBtn, backgroundColor: myHighlights.includes(formatDate(selectedDate)) ? '#fbbc04' : (isDarkMode ? '#333' : '#eee'), color: myHighlights.includes(formatDate(selectedDate)) ? '#fff' : (isDarkMode ? '#fff' : '#666')}}>
                {myHighlights.includes(formatDate(selectedDate)) ? "⭐" : "☆"}
             </button>
           </div>
           
-          <div style={{display: 'flex', gap: '8px', marginBottom: '25px'}}>
+          <div style={{display: 'flex', gap: '10px', marginBottom: '30px', width: '100%'}}>
             <input 
-              style={{...googleInput, flex: 1, color: isDarkMode ? '#fff' : '#000'}} 
-              placeholder={targetUid === user.uid ? "일정 입력..." : `${targetName} 일정`} 
+              style={{...googleInput, flex: 1, minWidth: 0, color: isDarkMode ? '#fff' : '#000'}} 
+              placeholder={targetUid === user.uid ? "할 일 추가..." : `${targetName}의 일정`} 
               value={memo} onChange={(e) => setMemo(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && saveSchedule()}
               disabled={targetUid !== user.uid}
             />
-            <input type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{width: '40px', height: '45px', border: 'none', background: 'none'}} disabled={targetUid !== user.uid}/>
-            <button onClick={saveSchedule} style={{...addBtn, backgroundColor: targetUid === user.uid ? color : '#ccc'}} disabled={targetUid !== user.uid}>추가</button>
+            <input type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{width: '50px', height: '55px', border: 'none', background: 'none'}} disabled={targetUid !== user.uid}/>
+            <button onClick={saveSchedule} style={{...addBtn, backgroundColor: targetUid === user.uid ? color : '#ccc'}} disabled={targetUid !== user.uid}>확인</button>
           </div>
 
-          <div style={{display: 'flex', flexDirection: 'column', gap: '10px'}}>
-            {daySchedules.length === 0 ? <p style={{textAlign: 'center', opacity: 0.5}}>일정이 없습니다.</p> : 
+          <div style={{display: 'flex', flexDirection: 'column', gap: '15px'}}>
+            {daySchedules.length === 0 ? <p style={{textAlign: 'center', opacity: 0.5, fontSize: '1.2rem'}}>일정이 없습니다.</p> : 
               daySchedules.map((item) => (
-                <div key={item.id} className="task-item" style={{borderLeft: `5px solid ${item.color}`}}>
-                  <div style={{flex: 1}}>
-                    <div style={{fontSize: '1rem', fontWeight: '700'}}>{item.text}</div>
-                    <div style={{fontSize: '0.8rem', opacity: 0.6}}>{item.writer} | {item.time}</div>
+                <div key={item.id} className="task-item" style={{borderLeft: `8px solid ${item.color}`}}>
+                  <div style={{flex: 1, minWidth: 0}}>
+                    <div style={{fontSize: '1.3rem', fontWeight: '800', marginBottom: '5px', overflowWrap: 'anywhere'}}>{item.text}</div>
+                    <div style={{fontSize: '0.9rem', opacity: 0.6}}>{item.writer} | {item.time}</div>
                   </div>
-                  {targetUid === user.uid && <div style={{cursor:'pointer', fontSize: '1.2rem'}} onClick={() => deleteSchedule(item)}>🗑️</div>}
+                  {targetUid === user.uid && <div style={{cursor:'pointer', fontSize: '1.8rem', marginLeft: '10px'}} onClick={() => deleteSchedule(item)}>🗑️</div>}
                 </div>
             ))}
+          </div>
+
+          <div style={{marginTop: '50px', borderTop: `2px solid ${isDarkMode ? '#333' : '#eee'}`, paddingTop: '30px'}}>
+             <p style={{fontWeight: '900', fontSize: '1.4rem', marginBottom: '20px'}}>📅 곧 다가올 일정</p>
+             {getUpcomingSchedules().length === 0 ? <p style={{opacity: 0.5, fontSize: '1.1rem'}}>없음</p> : 
+               getUpcomingSchedules().map(day => (
+                 <div key={day.date} style={{marginBottom: '20px'}}>
+                   <div style={{fontSize: '1rem', fontWeight: 'bold', color: '#1a73e8', marginBottom: '8px'}}>{day.label} ({day.date})</div>
+                   {day.items.map(it => (
+                     <div key={it.id} style={{background: isDarkMode ? '#252525' : '#f9f9f9', padding: '18px', borderRadius: '15px', marginBottom: '8px', borderLeft: `6px solid ${it.color}`, fontSize: '1.1rem', overflowWrap: 'anywhere'}}>
+                       <strong>{it.text}</strong>
+                     </div>
+                   ))}
+                 </div>
+             ))}
           </div>
         </section>
       </div>
@@ -326,21 +314,21 @@ const Main = ({ user }) => {
   );
 };
 
-// 스타일 오브젝트 (반응형 대응을 위해 일부 수정)
-const containerStyle = { height: '100vh', display: 'flex', flexDirection: 'column' };
-const navStyle = { padding: '10px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 100 };
-const sidebarStyle = { padding: '20px', overflowY: 'auto' };
-const schedulePanel = { padding: '20px', overflowY: 'auto' };
+// 스타일 상수 (전반적으로 크기 유지하되 유연하게 수정)
+const containerStyle = { minHeight: '100vh', display: 'flex', flexDirection: 'column' };
+const navStyle = { height: '80px', padding: '0 5%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 100 };
+const sidebarStyle = { padding: '25px', overflowY: 'auto' };
+const schedulePanel = { padding: '30px', overflowY: 'auto' };
 
-const logoutBtn = { background: '#ea4335', color: '#fff', border: 'none', padding: '8px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.9rem' };
-const themeBtn = { padding: '8px 12px', borderRadius: '8px', border: 'none', cursor: 'pointer', background: '#333', color: '#fff' };
-const memberBtn = { padding: '12px', borderRadius: '10px', cursor: 'pointer', marginBottom: '8px', width: '100%', textAlign: 'left', border: 'none', fontWeight: '600', fontSize: '0.9rem' };
-const miniInput = { padding: '10px', borderRadius: '8px', border: '1px solid #ddd', outline: 'none' };
-const joinBtn = { padding: '0 15px', background: '#1a73e8', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 'bold' };
-const primaryBtn = { width: '100%', padding: '12px', background: '#1a73e8', color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 'bold' };
-const googleInput = { padding: '10px', border: 'none', borderBottom: '2px solid #1a73e8', outline: 'none', background: 'transparent', fontSize: '1rem' };
-const addBtn = { padding: '0 15px', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 'bold' };
-const starBtn = { padding: '5px 12px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontWeight: 'bold' };
-const leaveBtn = { background: 'none', border: 'none', color: '#ea4335', cursor: 'pointer', fontSize: '0.8rem', width: '100%', marginTop: '10px' };
+const logoutBtn = { background: '#ea4335', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '1rem' };
+const themeBtn = { padding: '10px 15px', borderRadius: '10px', border: 'none', cursor: 'pointer', background: '#333', color: '#fff', fontSize: '1.2rem' };
+const memberBtn = { padding: '18px', borderRadius: '15px', cursor: 'pointer', marginBottom: '10px', width: '100%', textAlign: 'left', border: 'none', fontWeight: 'bold', fontSize: '1.1rem' };
+const miniInput = { padding: '15px', borderRadius: '12px', border: '1px solid #ddd', outline: 'none', fontSize: '1.1rem' };
+const joinBtn = { padding: '0 20px', background: '#1a73e8', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', fontSize: '1.1rem' };
+const primaryBtn = { width: '100%', padding: '18px', background: '#1a73e8', color: '#fff', border: 'none', borderRadius: '15px', fontWeight: 'bold', fontSize: '1.2rem' };
+const googleInput = { padding: '12px', border: 'none', borderBottom: '3px solid #1a73e8', outline: 'none', background: 'transparent', fontSize: '1.4rem' };
+const addBtn = { padding: '0 25px', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', fontSize: '1.2rem' };
+const starBtn = { padding: '10px 20px', borderRadius: '30px', border: 'none', cursor: 'pointer', fontSize: '1.5rem' };
+const leaveBtn = { background: 'none', border: 'none', color: '#ea4335', cursor: 'pointer', fontSize: '1rem', width: '100%', marginTop: '15px' };
 
 export default Main;
