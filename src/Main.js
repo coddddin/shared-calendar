@@ -33,8 +33,12 @@ const Main = ({ user }) => {
     try {
       await updateDoc(doc(db, "users", user.uid), {
         highlights: isHighlighted ? arrayRemove(dateKey) : arrayUnion(dateKey)
-      });
-    } catch (err) { console.error(err); }
+      }, { merge: true });
+      console.log("즐겨찾기 성공:", dateKey);
+    } catch (err) { 
+        console.error("즐겨찾기 오류 발생:", err);
+        alert("즐겨찾기 저장 실패: " + err.message);
+    }
   };
 
   // 그룹원 하이라이트 감시
@@ -328,7 +332,19 @@ const joinBtn = { padding: '0 20px', background: '#1a73e8', color: '#fff', borde
 const primaryBtn = { width: '100%', padding: '18px', background: '#1a73e8', color: '#fff', border: 'none', borderRadius: '15px', fontWeight: 'bold', fontSize: '1.2rem' };
 const googleInput = { padding: '12px', border: 'none', borderBottom: '3px solid #1a73e8', outline: 'none', background: 'transparent', fontSize: '1.4rem' };
 const addBtn = { padding: '0 25px', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', fontSize: '1.2rem' };
-const starBtn = { padding: '10px 20px', borderRadius: '30px', border: 'none', cursor: 'pointer', fontSize: '1.5rem' };
+const starBtn = { 
+  padding: '15px 25px', // 터치하기 쉽게 영역 대폭 확대
+  borderRadius: '40px', 
+  border: 'none', 
+  cursor: 'pointer', 
+  fontSize: '2rem', 
+  zIndex: 10, // 다른 요소보다 위에 오도록 설정
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  touchAction: 'manipulation', // 모바일 더블탭 줌 방지 및 반응 속도 향상
+  boxShadow: '0 4px 10px rgba(0,0,0,0.1)' // 버튼인 걸 확실히 알 수 있게 그림자 추가
+};
 const leaveBtn = { background: 'none', border: 'none', color: '#ea4335', cursor: 'pointer', fontSize: '1rem', width: '100%', marginTop: '15px' };
 
 export default Main;
