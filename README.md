@@ -1,70 +1,36 @@
-# Getting Started with Create React App
+# 📅 Smart Scheduler
+**Firebase 기반의 실시간 공유 스케줄러**
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+개인 일정 관리는 물론, 그룹원 간의 일정을 실시간으로 공유하고 조율할 수 있는 웹 애플리케이션입니다.
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+## 📌 주요 기능 (Core Features)
 
-### `npm start`
+* **실시간 일정 동기화**: Firestore의 `onSnapshot` 기능을 활용하여 그룹원 간의 일정 추가 및 삭제가 별도의 새로고침 없이 즉각적으로 반영됩니다.
+* **유연한 그룹 관리 시스템**:
+    * 6자리 고유 Key를 통한 그룹 생성 및 간편 참여 기능을 제공합니다.
+    * **데이터 무결성 관리**: 그룹 인원이 2명 이하일 때 그룹을 탈퇴하면, 남은 멤버의 정보를 자동으로 정리하고 그룹 문서를 삭제(폭파)하여 불필요한 잔여 데이터를 방지합니다.
+* **사용자 커스터마이징**:
+    * 유저별 테마 색상 지정 기능을 통해 캘린더 내 일정 가독성을 높였습니다.
+    * 드래그 가능한 리사이징 사이드바를 구현하여 사용자 화면 환경에 최적화된 레이아웃을 제공합니다.
+* **보안 및 권한**: 
+    * Firebase Authentication을 통한 사용자 인증을 처리합니다.
+    * 본인의 일정만 삭제할 수 있도록 권한 분리 로직이 적용되어 있습니다.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+---
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## 🛠 기술 스택 (Tech Stack)
 
-### `npm test`
+* **Frontend**: `React.js`, `CSS`
+* **Backend**: `Firebase (Firestore, Authentication)`
+* **Library**: `react-calendar`, `firebase-sdk`
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+---
 
-### `npm run build`
+## 🔍 기술적 고민 (Technical Challenges)
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+* **Firestore 객체 매칭 이슈 해결**: `arrayRemove` 작동 시 객체 필드가 미세하게 다를 경우 삭제되지 않는 문제를 해결하기 위해, DB에서 가져온 데이터 스냅샷을 기반으로 정확한 객체를 타겟팅하여 삭제 로직의 정밀도를 높였습니다.
+* **반응형 리사이징 로직**: `mousemove`와 `mouseup` 이벤트 리스너를 활용하여 사이드바의 너비를 동적으로 조절할 수 있는 UX를 직접 구현했습니다.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+---
