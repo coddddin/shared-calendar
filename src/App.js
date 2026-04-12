@@ -1,29 +1,48 @@
 import React, { useState, useEffect } from 'react';
-import { auth } from './firebase';
-import Auth from './Auth';
+import { auth } from './firebase'; 
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import Login from './Login';
 import Main from './Main';
 
 function App() {
   const [user, setUser] = useState(null);
-  const [initializing, setInitializing] = useState(true); // 로딩 상태 추가
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 앱이 시작될 때 현재 로그인된 세션을 끊고 싶다면 아래 주석을 해제하세요.
-    // auth.signOut(); 
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      // 탭이나 창을 닫으면 사라지는 sessionStorage 확인
+      const isSessionActive = sessionStorage.getItem('is_active');
 
-    const unsubscribe = auth.onAuthStateChanged((currentUser) => {
-      setUser(currentUser);
-      setInitializing(false); // 상태 확인이 끝나면 로딩 종료
+      if (currentUser) {
+        // 인증 정보는 있는데 세션 플래그가 없다면 브라우저를 껐다 킨 것으로 간주
+        if (!isSessionActive) {
+          signOut(auth);
+          setUser(null);
+        } else {
+          setUser(currentUser);
+        }
+      } else {
+        setUser(null);
+      }
+      
+      // 상태 판단 후 로딩 해제
+      setLoading(false);
     });
+
     return () => unsubscribe();
   }, []);
 
-  // 상태를 확인하는 동안 잠깐 흰 화면이 뜨는 걸 방지
-  if (initializing) return <div style={{textAlign:'center', marginTop:'50px'}}>잠시만 기다려주세요...</div>;
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#f0f2f5' }}>
+        <h2 style={{ color: '#1a73e8', fontFamily: 'Inter, sans-serif' }}>보안 세션 확인 중...</h2>
+      </div>
+    );
+  }
 
   return (
     <div className="App">
-      {!user ? <Auth setUser={setUser} /> : <Main user={user} />}
+      {user ? <Main user={user} /> : <Login />}
     </div>
   );
 }
