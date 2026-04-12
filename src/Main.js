@@ -4,7 +4,6 @@ import { doc, setDoc, updateDoc, arrayUnion, arrayRemove, onSnapshot, getDoc, de
 import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
 
-// --- 날짜 포맷 함수 ---
 const formatDate = (date) => {
   const d = new Date(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -25,7 +24,15 @@ const Main = ({ user }) => {
   const [sidebarWidth, setSidebarWidth] = useState(320);
   const [isResizing, setIsResizing] = useState(false);
 
-  // 1. 내 정보 및 그룹 키 감시
+  // --- 반응형 상태 추가 ---
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     const unsub = onSnapshot(doc(db, "users", user.uid), (docSnap) => {
@@ -42,7 +49,6 @@ const Main = ({ user }) => {
     return () => unsub();
   }, [user]);
 
-  // 2. 그룹 멤버 리스트 감시
   useEffect(() => {
     if (!groupKey) {
       setGroupMembers([]);
@@ -56,20 +62,15 @@ const Main = ({ user }) => {
     return () => unsub();
   }, [groupKey]);
 
-  // 3. 일정 실시간 감시 (전체 및 선택 날짜)
   useEffect(() => {
     const unsub = onSnapshot(doc(db, "users", targetUid), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
         const schedulesMap = data.schedules || {};
         setAllSchedules(schedulesMap); 
-
         const dateKey = formatDate(selectedDate);
         const rawList = schedulesMap[dateKey] || [];
-        setDaySchedules(rawList.map(item => ({
-          ...item,
-          id: item.id || Math.random()
-        })));
+        setDaySchedules(rawList.map(item => ({ ...item, id: item.id || Math.random() })));
       } else {
         setAllSchedules({});
         setDaySchedules([]);
@@ -78,70 +79,41 @@ const Main = ({ user }) => {
     return () => unsub();
   }, [selectedDate, targetUid]);
 
-  // --- 일정 삭제 함수 ---
   const deleteSchedule = async (item) => {
     if (targetUid !== user.uid) return;
     if (!window.confirm("이 일정을 삭제하시겠습니까?")) return;
-
     const dateKey = formatDate(selectedDate);
     try {
-      const userRef = doc(db, "users", user.uid);
-      await updateDoc(userRef, {
-        [`schedules.${dateKey}`]: arrayRemove(item)
-      });
-    } catch (err) {
-      console.error("삭제 실패:", err);
-    }
+      await updateDoc(doc(db, "users", user.uid), { [`schedules.${dateKey}`]: arrayRemove(item) });
+    } catch (err) { console.error("삭제 실패:", err); }
   };
 
-  // --- [정밀 수정] 그룹 나가기 (객체 매칭 최적화) ---
   const leaveGroup = async () => {
     if (!groupKey) return;
     if (!window.confirm("그룹을 나가시겠습니까? 2명 이하인 경우 그룹이 삭제됩니다.")) return;
-
     try {
       const groupRef = doc(db, "groups", groupKey);
       const groupSnap = await getDoc(groupRef);
-
       if (groupSnap.exists()) {
         const members = groupSnap.data().members || [];
-        
-        // 중요: DB에 저장된 내 객체를 정확히 찾음 (주소값이 아닌 데이터 값 매칭을 위해)
         const myInfoInGroup = members.find(m => m.uid === user.uid);
-
-        // 1. 멤버가 나 포함 2명 이하라면 (내가 나가면 1명 이하)
         if (members.length <= 2) {
           const otherMember = members.find(m => m.uid !== user.uid);
-          if (otherMember) {
-            // 상대방 유저 정보의 myGroup 초기화
-            await updateDoc(doc(db, "users", otherMember.uid), { myGroup: "" });
-          }
-          // 그룹 문서 자체를 삭제 (폭파)
+          if (otherMember) await updateDoc(doc(db, "users", otherMember.uid), { myGroup: "" });
           await deleteDoc(groupRef); 
-        } 
-        // 2. 3명 이상이라면 내 정보를 정확히 조준해서 제거
-        else if (myInfoInGroup) {
-          await updateDoc(groupRef, {
-            members: arrayRemove(myInfoInGroup)
-          });
+        } else if (myInfoInGroup) {
+          await updateDoc(groupRef, { members: arrayRemove(myInfoInGroup) });
         }
       }
-
-      // 3. 내 유저 정보에서 그룹 키 제거
       await updateDoc(doc(db, "users", user.uid), { myGroup: "" });
       alert("그룹에서 퇴장했습니다.");
-    } catch (err) {
-      console.error("그룹 탈퇴 에러:", err);
-      alert("탈퇴 처리 중 오류가 발생했습니다.");
-    }
+    } catch (err) { console.error(err); }
   };
 
-  // --- 달력 하이라이트 점 렌더링 ---
   const renderTileContent = ({ date, view }) => {
     if (view === 'month') {
       const dateKey = formatDate(date);
-      const hasSchedule = allSchedules[dateKey] && allSchedules[dateKey].length > 0;
-      if (hasSchedule) {
+      if (allSchedules[dateKey]?.length > 0) {
         return (
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: '5px' }}>
             <div style={{ width: '8px', height: '8px', backgroundColor: color, borderRadius: '50%' }} />
@@ -152,7 +124,6 @@ const Main = ({ user }) => {
     return null;
   };
 
-  // 리사이징 로직
   useEffect(() => {
     const onResize = (e) => { if (isResizing) setSidebarWidth(Math.max(250, Math.min(e.clientX, 600))); };
     const stopResizing = () => setIsResizing(false);
@@ -193,49 +164,72 @@ const Main = ({ user }) => {
     } catch (err) { console.error(err); }
   };
 
+  // --- 레이아웃 스타일 동적 처리 ---
+  const dynamicMainLayout = {
+    ...mainLayout,
+    flexDirection: isMobile ? 'column' : 'row',
+    overflow: isMobile ? 'auto' : 'hidden'
+  };
+
+  const dynamicSidebarStyle = {
+    ...sidebarStyle,
+    width: isMobile ? '100%' : `${sidebarWidth}px`,
+    borderBottom: isMobile ? '1px solid #eee' : 'none'
+  };
+
+  const dynamicSchedulePanel = {
+    ...schedulePanel,
+    width: isMobile ? '100%' : 'auto',
+    minWidth: isMobile ? '100%' : '400px',
+    borderLeft: isMobile ? 'none' : '1px solid #eee',
+    borderTop: isMobile ? '1px solid #eee' : 'none'
+  };
+
   return (
     <div style={containerStyle}>
       <style>{`
-        body { font-size: 1.5rem !important; }
-        .react-calendar { width: 100% !important; border: none !important; font-size: 1.2rem !important; }
+        body { font-size: 1.2rem !important; margin: 0; }
+        .react-calendar { width: 100% !important; border: none !important; font-size: 1rem !important; }
         .react-calendar__tile { 
-          min-height: 100px !important; 
-          display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 15px !important;
+          min-height: ${isMobile ? '70px' : '100px'} !important; 
+          display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 10px !important;
         }
-        .has-event { font-weight: bold; color: #1a73e8; }
-        .resizer-bar { width: 8px; cursor: col-resize; background: #f0f0f0; transition: 0.2s; }
+        .resizer-bar { width: 8px; cursor: col-resize; background: #f0f0f0; display: ${isMobile ? 'none' : 'block'}; }
         .resizer-bar:hover { background: #1a73e8; }
-        .member-btn { padding: 12px; border: 1px solid #eee; border-radius: 10px; cursor: pointer; text-align: left; transition: 0.2s; font-size: 1rem; margin-bottom: 5px; }
-        .member-btn:hover { background-color: #f0f7ff; border-color: #1a73e8; }
-        .delete-btn { opacity: 0; color: #ea4335; cursor: pointer; transition: 0.2s; padding: 5px; font-size: 1.2rem; }
+        .member-btn { padding: 12px; border: 1px solid #eee; border-radius: 10px; cursor: pointer; font-size: 0.9rem; margin-bottom: 5px; }
+        .delete-btn { opacity: ${isMobile ? '1' : '0'}; color: #ea4335; cursor: pointer; padding: 5px; font-size: 1.2rem; }
         .task-card:hover .delete-btn { opacity: 1; }
+        
+        @media (max-width: 768px) {
+          nav { padding: 10px 20px !important; }
+          h2 { font-size: 1.3rem !important; }
+        }
       `}</style>
 
       <nav style={navStyle}>
-        <div style={{fontWeight: 'bold', color: '#1a73e8', fontSize: '1.8rem'}}>Smart Scheduler</div>
+        <div style={{fontWeight: 'bold', color: '#1a73e8', fontSize: isMobile ? '1.4rem' : '1.8rem'}}>Smart Scheduler</div>
         <button onClick={() => auth.signOut()} style={logoutBtn}>로그아웃</button>
       </nav>
 
-      <div style={mainLayout}>
-        <aside style={{ ...sidebarStyle, width: `${sidebarWidth}px` }}>
+      <div style={dynamicMainLayout}>
+        <aside style={dynamicSidebarStyle}>
           {!groupKey ? (
             <div style={statusCard}>
               <div style={{marginBottom: '20px'}}>
-                <p style={{fontSize: '0.9rem', color: '#666', marginBottom: '8px'}}>기존 그룹 참여</p>
+                <p style={{fontSize: '0.8rem', color: '#666', marginBottom: '8px'}}>기존 그룹 참여</p>
                 <div style={{display: 'flex', gap: '5px'}}>
                   <input style={miniInput} placeholder="KEY" value={inputKey} onChange={(e) => setInputKey(e.target.value)} />
                   <button onClick={joinGroup} style={joinBtn}>참여</button>
                 </div>
               </div>
               <div style={{borderTop: '1px solid #eee', paddingTop: '15px'}}>
-                <p style={{fontSize: '0.9rem', color: '#666', marginBottom: '8px'}}>새로운 그룹 만들기</p>
-                <button onClick={generateGroupKey} style={primaryBtn}>그룹 키 발급</button>
+                <button onClick={generateGroupKey} style={primaryBtn}>새 그룹 키 발급</button>
               </div>
             </div>
           ) : (
             <div style={statusCard}>
-              <div style={{fontWeight: 'bold', color: '#1a73e8', marginBottom: '15px'}}>👥 그룹 모드 ({groupKey})</div>
-              <div style={{maxHeight: '300px', overflowY: 'auto'}}>
+              <div style={{fontWeight: 'bold', color: '#1a73e8', marginBottom: '10px', fontSize: '0.9rem'}}>👥 그룹: {groupKey}</div>
+              <div style={{maxHeight: '150px', overflowY: 'auto'}}>
                 {groupMembers.map(m => (
                   <div key={m.uid} className="member-btn" 
                     style={{ backgroundColor: targetUid === m.uid ? '#e8f0fe' : '#fff', borderColor: targetUid === m.uid ? '#1a73e8' : '#eee' }}
@@ -244,14 +238,13 @@ const Main = ({ user }) => {
                   </div>
                 ))}
               </div>
-              {/* 수정된 함수 연결 */}
               <button onClick={leaveGroup} style={leaveBtn}>그룹 나가기</button>
             </div>
           )}
-          <div style={{marginTop: '20px'}}>
-             <p style={{fontSize: '0.9rem', color: '#666', marginBottom: '8px'}}>테마 색상</p>
+          <div style={{marginTop: '15px'}}>
+             <p style={{fontSize: '0.8rem', color: '#666', marginBottom: '5px'}}>테마 색상</p>
              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} 
-               style={{width: '100%', height: '40px', border: '1px solid #ddd', borderRadius: '8px', cursor: 'pointer'}} />
+               style={{width: '100%', height: '35px', border: '1px solid #ddd', borderRadius: '8px', cursor: 'pointer'}} />
           </div>
         </aside>
 
@@ -266,15 +259,15 @@ const Main = ({ user }) => {
           />
         </main>
 
-        <section style={schedulePanel}>
-          <div style={{marginBottom: '20px'}}>
-            <h2 style={{margin: '0', fontSize: '1.6rem'}}>{formatDate(selectedDate)}</h2>
-            <p style={{color: '#1a73e8', fontWeight: 'bold', marginTop: '5px'}}>{targetName}의 일정</p>
+        <section style={dynamicSchedulePanel}>
+          <div style={{marginBottom: '15px'}}>
+            <h2 style={{margin: '0'}}>{formatDate(selectedDate)}</h2>
+            <p style={{color: '#1a73e8', fontWeight: 'bold', fontSize: '0.9rem'}}>{targetName}의 일정</p>
           </div>
-          <div style={{display: 'flex', gap: '10px', marginBottom: '30px'}}>
+          <div style={{display: 'flex', gap: '10px', marginBottom: '20px'}}>
             <input 
-              style={{...googleInput, borderBottom: `3px solid ${color}`}} 
-              placeholder={targetUid === user.uid ? "일정을 입력하세요" : "조회 전용 모드입니다"} 
+              style={{...googleInput, borderBottom: `2px solid ${color}`, fontSize: '1.1rem'}} 
+              placeholder={targetUid === user.uid ? "일정 입력" : "조회 전용"} 
               disabled={targetUid !== user.uid}
               value={memo} onChange={(e) => setMemo(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && saveSchedule()}
             />
@@ -282,16 +275,14 @@ const Main = ({ user }) => {
           </div>
           <div style={listContainer}>
             {daySchedules.length > 0 ? daySchedules.map((item) => (
-              <div key={item.id} className="task-card" style={{...taskItem, borderLeft: `8px solid ${item.color}`}}>
+              <div key={item.id} className="task-card" style={{...taskItem, padding: '12px', borderLeft: `6px solid ${item.color}`}}>
                 <div style={{flex: 1}}>
-                  <div style={itemContentStyle}>{item.text}</div>
-                  <div style={itemMetaStyle}><span>{item.writer}</span> • <span>{item.time}</span></div>
+                  <div style={{...itemContentStyle, fontSize: '1.1rem'}}>{item.text}</div>
+                  <div style={itemMetaStyle}>{item.writer} • {item.time}</div>
                 </div>
-                {targetUid === user.uid && (
-                  <div className="delete-btn" onClick={() => deleteSchedule(item)}>🗑️</div>
-                )}
+                {targetUid === user.uid && <div className="delete-btn" onClick={() => deleteSchedule(item)}>🗑️</div>}
               </div>
-            )) : <div style={{textAlign: 'center', color: '#ccc', marginTop: '40px'}}>일정이 없습니다.</div>}
+            )) : <div style={{textAlign: 'center', color: '#ccc', marginTop: '20px', fontSize: '0.9rem'}}>일정이 없습니다.</div>}
           </div>
         </section>
       </div>
@@ -299,24 +290,24 @@ const Main = ({ user }) => {
   );
 };
 
-// 스타일 변수들
-const miniInput = { width: '60%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '0.9rem', textTransform: 'uppercase' };
-const joinBtn = { width: '35%', backgroundColor: '#fff', color: '#1a73e8', border: '1px solid #1a73e8', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' };
-const containerStyle = { height: '100vh', display: 'flex', flexDirection: 'column' };
+// --- 기존 스타일 변수 유지 및 소폭 조정 ---
+const miniInput = { width: '60%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '0.9rem' };
+const joinBtn = { width: '35%', backgroundColor: '#fff', color: '#1a73e8', border: '1px solid #1a73e8', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.8rem' };
+const containerStyle = { minHeight: '100vh', display: 'flex', flexDirection: 'column' };
 const navStyle = { padding: '15px 30px', borderBottom: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff' };
-const logoutBtn = { background: 'none', border: 'none', color: '#ea4335', cursor: 'pointer', fontSize: '1rem' };
-const mainLayout = { display: 'flex', flex: 1, overflow: 'hidden' };
-const sidebarStyle = { padding: '25px', flexShrink: 0, backgroundColor: '#fff' };
-const calendarWrapper = { flex: 3, padding: '30px', overflowY: 'auto' };
-const schedulePanel = { flex: 2, padding: '30px', borderLeft: '1px solid #eee', backgroundColor: '#fcfcfc', minWidth: '400px', overflowY: 'auto' };
-const statusCard = { padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '15px', border: '1px solid #eee' };
-const primaryBtn = { width: '100%', padding: '12px', backgroundColor: '#1a73e8', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' };
-const googleInput = { flex: 1, padding: '12px', border: 'none', outline: 'none', fontSize: '1.3rem', background: 'transparent' };
-const addBtn = { padding: '12px 20px', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' };
-const taskItem = { display: 'flex', alignItems: 'center', padding: '15px', backgroundColor: '#fff', borderRadius: '12px', marginBottom: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' };
-const itemContentStyle = { fontSize: '1.2rem', color: '#3c4043', marginBottom: '5px' };
-const itemMetaStyle = { fontSize: '0.8rem', color: '#80868b' };
+const logoutBtn = { background: 'none', border: 'none', color: '#ea4335', cursor: 'pointer', fontSize: '0.9rem' };
+const mainLayout = { display: 'flex', flex: 1 };
+const sidebarStyle = { padding: '20px', flexShrink: 0, backgroundColor: '#fff', boxSizing: 'border-box' };
+const calendarWrapper = { flex: 3, padding: '20px', overflowY: 'visible' };
+const schedulePanel = { flex: 2, padding: '20px', backgroundColor: '#fcfcfc', overflowY: 'auto', boxSizing: 'border-box' };
+const statusCard = { padding: '12px', backgroundColor: '#f8f9fa', borderRadius: '15px', border: '1px solid #eee' };
+const primaryBtn = { width: '100%', padding: '10px', backgroundColor: '#1a73e8', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.9rem' };
+const googleInput = { flex: 1, padding: '8px', border: 'none', outline: 'none', background: 'transparent' };
+const addBtn = { padding: '10px 15px', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.9rem' };
+const taskItem = { display: 'flex', alignItems: 'center', backgroundColor: '#fff', borderRadius: '10px', marginBottom: '10px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' };
+const itemContentStyle = { color: '#3c4043', marginBottom: '3px' };
+const itemMetaStyle = { fontSize: '0.75rem', color: '#80868b' };
 const listContainer = { display: 'flex', flexDirection: 'column' };
-const leaveBtn = { marginTop: '15px', background: 'none', border: 'none', color: '#ea4335', cursor: 'pointer', fontSize: '0.8rem', width: '100%', textDecoration: 'underline' };
+const leaveBtn = { marginTop: '10px', background: 'none', border: 'none', color: '#ea4335', cursor: 'pointer', fontSize: '0.75rem', width: '100%', textDecoration: 'underline' };
 
 export default Main;
