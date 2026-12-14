@@ -1,6 +1,7 @@
 {
-  "short_name": "React App",
-  "name": "Create React App Sample",
+  "short_name": "공유 달력",
+  "name": "공유 달력 | Smart Scheduler",
+  "lang": "ko",
   "icons": [
     {
       "src": "favicon.ico",
