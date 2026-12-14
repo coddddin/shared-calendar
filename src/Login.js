@@ -1,100 +1,127 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { auth } from './firebase';
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
-  signOut, 
   setPersistence, 
   browserSessionPersistence 
 } from 'firebase/auth';
+import { SchedulerBrand, SchedulerIcon } from './SchedulerIcon';
+import './Scheduler.css';
+
+const previewEvents = {
+  2: { text: '자료 정리', kind: 'personal' },
+  4: { text: '팀 회의', kind: 'work' },
+  8: { text: '프로젝트 킥오프', kind: 'work' },
+  10: { text: '스터디', kind: 'study' },
+  12: { text: '저녁 약속', kind: 'personal' },
+};
+
+function LoginCalendarPreview() {
+  return (
+    <div className="login-calendar" aria-hidden="true">
+      <div className="login-calendar-header">
+        <span><SchedulerIcon name="calendar" />2026년 6월</span>
+        <span className="login-calendar-arrows"><SchedulerIcon name="left" /><SchedulerIcon name="right" /></span>
+      </div>
+      <div className="login-calendar-grid">
+        {['월', '화', '수', '목', '금', '토', '일'].map(day => <span key={day} className="login-calendar-weekday">{day}</span>)}
+        {Array.from({ length: 14 }, (_, index) => {
+          const day = index + 1;
+          const event = previewEvents[day];
+          return (
+            <div className="login-calendar-day" key={day}>
+              <span className={day === 10 ? 'preview-day-selected' : undefined}>{day}</span>
+              {event && <span className={`login-calendar-event ${event.kind}`}>{event.text}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isRegister, setIsRegister] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const submitting = useRef(false);
 
   const handleAuth = async (e) => {
     e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    setError('');
     try {
-      // 1. 브라우저 세션 지속성 설정 (기본 보안)
       await setPersistence(auth, browserSessionPersistence);
 
       if (isRegister) {
-        // 회원가입
-        await createUserWithEmailAndPassword(auth, email, password);
-        alert("회원가입 성공! 다시 로그인해주세요.");
-        await signOut(auth);
-        setEmail("");
-        setPassword("");
-        setIsRegister(false);
+        // 가입 성공 시 Firebase 인증 상태 변경으로 바로 달력을 표시합니다.
+        await createUserWithEmailAndPassword(auth, email.trim(), password);
       } else {
-        // [중요] 로그인 시도 직전에 세션 플래그를 먼저 심음 (App.js 튕김 방지)
-        sessionStorage.setItem('is_active', 'true');
-        
-        // 로그인 실행
-        await signInWithEmailAndPassword(auth, email, password);
-        alert("로그인 성공!");
+        await signInWithEmailAndPassword(auth, email.trim(), password);
       }
     } catch (err) {
-      // 로그인 실패 시에는 플래그 다시 삭제
-      sessionStorage.removeItem('is_active');
-      console.error(err);
-      alert("오류: " + err.message);
+      const messages = {
+        'auth/invalid-email': '올바른 이메일 주소를 입력해주세요.',
+        'auth/invalid-credential': '이메일 또는 비밀번호를 확인해주세요.',
+        'auth/user-not-found': '이메일 또는 비밀번호를 확인해주세요.',
+        'auth/wrong-password': '이메일 또는 비밀번호를 확인해주세요.',
+        'auth/email-already-in-use': '이미 가입된 이메일입니다. 로그인해주세요.',
+        'auth/weak-password': '비밀번호는 6자 이상 입력해주세요.',
+        'auth/too-many-requests': '요청이 많습니다. 잠시 후 다시 시도해주세요.',
+        'auth/network-request-failed': '인터넷 연결을 확인한 후 다시 시도해주세요.',
+        'auth/user-disabled': '사용이 중지된 계정입니다. 관리자에게 문의해주세요.',
+      };
+      setError(messages[err.code] || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div style={loginPage}>
-      <style>{`
-        * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
-        body { margin: 0; background: #f0f2f5; overflow: hidden; }
-        input:focus { border-color: #1a73e8 !important; outline: none; box-shadow: 0 0 0 4px rgba(26,115,232,0.1); }
-      `}</style>
-      
-      <div style={loginCard}>
-        <div style={logoArea}>
-          <div style={logoIcon}>📅</div>
-          <h1 style={logoTitle}>Smart Scheduler</h1>
-          <p style={logoSub}>
-            {isRegister ? "새로운 계정을 생성하세요" : "계정에 로그인하여 일정을 관리하세요"}
-          </p>
+    <main className="scheduler-theme login-page" data-theme={localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'}>
+      <div className="login-account">
+        <SchedulerBrand />
+        <div className="login-card">
+          <h1>{isRegister ? '계정을 만들어볼까요?' : '다시 만나 반가워요'}</h1>
+          <p className="login-intro">{isRegister ? '이메일로 가입하고 첫 일정을 추가해보세요.' : '로그인하고 오늘의 일정을 확인하세요.'}</p>
+          <form onSubmit={handleAuth} className="login-form" aria-busy={isSubmitting}>
+            <div>
+              <label htmlFor="auth-email" className="field-label">이메일 주소</label>
+              <input id="auth-email" className="field-control" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="example@email.com" value={email} onChange={e => setEmail(e.target.value)} disabled={isSubmitting} required />
+            </div>
+            <div>
+              <label htmlFor="auth-password" className="field-label">비밀번호</label>
+              <input id="auth-password" className="field-control" name="password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 6 : undefined} aria-describedby={isRegister ? 'password-help' : undefined} placeholder="비밀번호 입력" value={password} onChange={e => setPassword(e.target.value)} disabled={isSubmitting} required />
+              {isRegister && <p id="password-help" className="schedule-note">6자 이상 입력해주세요. 가입 후 바로 달력으로 이동합니다.</p>}
+            </div>
+            {error && <p role="alert" className="login-error">{error}</p>}
+            <button type="submit" className="primary-button login-submit" disabled={isSubmitting}>
+              {isSubmitting ? '처리 중...' : isRegister ? '회원가입' : '로그인'}
+              {!isSubmitting && <SchedulerIcon name="arrow" />}
+            </button>
+          </form>
+
+          <button type="button" className="login-toggle" disabled={isSubmitting} onClick={() => { setIsRegister(!isRegister); setPassword(''); setError(''); }}>
+            <span>{isRegister ? '이미 계정이 있으신가요?' : '신규 사용자이신가요?'}</span>{' '}
+            <strong>{isRegister ? '로그인' : '회원가입'}</strong>
+          </button>
         </div>
-        
-        <form onSubmit={handleAuth} style={formStyle}>
-          <div style={inputGroup}>
-            <label style={labelStyle}>이메일 주소</label>
-            <input type="email" style={inputStyle} placeholder="example@email.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </div>
-          <div style={inputGroup}>
-            <label style={labelStyle}>비밀번호</label>
-            <input type="password" style={inputStyle} placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </div>
-          <button type="submit" style={submitBtn}>{isRegister ? "회원가입 완료" : "로그인"}</button>
-        </form>
-
-        <div style={divider}>또는</div>
-
-        <button onClick={() => { setIsRegister(!isRegister); setEmail(""); setPassword(""); }} style={toggleBtn}>
-          {isRegister ? "이미 계정이 있으신가요? 로그인" : "신규 사용자이신가요? 회원가입"}
-        </button>
       </div>
-    </div>
+      <div className="login-feature">
+        <div className="login-feature-content">
+          <h2>함께 보는 달력,<br />한결 쉬운 일정 관리</h2>
+          <p>내 일정과 그룹 일정을 한 곳에서 확인하세요.</p>
+          <LoginCalendarPreview />
+        </div>
+      </div>
+    </main>
   );
 };
-
-// --- 스타일 (전체 동일) ---
-const loginPage = { height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' };
-const loginCard = { width: '100%', maxWidth: '420px', padding: '40px', background: '#fff', borderRadius: '24px', boxShadow: '0 20px 40px rgba(0,0,0,0.1)', textAlign: 'center' };
-const logoArea = { marginBottom: '32px' };
-const logoIcon = { fontSize: '3.5rem', marginBottom: '10px' };
-const logoTitle = { fontSize: '2rem', fontWeight: '800', color: '#1a1a1a', margin: '0' };
-const logoSub = { color: '#666', marginTop: '8px', fontSize: '1rem', lineHeight: '1.4' };
-const formStyle = { display: 'flex', flexDirection: 'column', gap: '20px' };
-const inputGroup = { textAlign: 'left' };
-const labelStyle = { display: 'block', fontSize: '0.9rem', fontWeight: '600', color: '#444', marginBottom: '8px' };
-const inputStyle = { width: '100%', padding: '14px', borderRadius: '12px', border: '1px solid #ddd', fontSize: '1rem', transition: '0.2s' };
-const submitBtn = { padding: '16px', borderRadius: '12px', border: 'none', background: '#1a73e8', color: '#fff', fontWeight: 'bold', fontSize: '1rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(26,115,232,0.3)', transition: '0.2s' };
-const divider = { margin: '24px 0', color: '#999', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '10px', justifyContent: 'center' };
-const toggleBtn = { background: 'none', border: 'none', color: '#1a73e8', cursor: 'pointer', fontSize: '0.95rem', fontWeight: '600' };
 
 export default Login;
